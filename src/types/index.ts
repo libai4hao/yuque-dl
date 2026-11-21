@@ -20,6 +20,8 @@ export interface ICliOptions {
   key?: string
   /** 公开密码访问的知识库/文档密码 */
   password?: string
+  /** 企业私有域地址，仅 user 子命令使用 */
+  host?: string
   /** 是否忽略markdown中toc的生成 */
   toc: boolean
   /** 是否增量下载 */
@@ -213,6 +215,8 @@ export interface GetHeaderParams {
   token?: string
   /** public password */
   password?: string
+  /** 请求来源站点，用于重定向时判断是否同站补发 cookie */
+  host?: string
 }
 export type TGetKnowledgeBaseInfo = (url: string, headerParams: GetHeaderParams) => Promise<IKnowledgeBaseInfo>
 export type TGetDocInfoFromUrl = (url: string, headerParams: GetHeaderParams) => Promise<IDocInfo>

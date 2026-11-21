@@ -60,8 +60,8 @@ const mainCommand = cli.command('<url>', '语雀知识库url')
 addCommonOption(mainCommand)
   .action(async (url: string, options: ICliOptions & { docs?: string[] }) => {
     try {
-      await main(url, options)
-      process.exit(0)
+      const failedCount = await main(url, options)
+      process.exit(failedCount > 0 ? 1 : 0)
     } catch (err) {
       logger.error(err.message || 'unknown exception')
       process.exit(1)
@@ -73,8 +73,8 @@ const docCommand = cli.command('doc <...urls>', '下载单个或多个文档(必
 addCommonOption(docCommand)
   .action(async (urls: string[], options: ICliOptions) => {
     try {
-      await downloadDocsFromUrls(urls, options)
-      process.exit(0)
+      const failCount = await downloadDocsFromUrls(urls, options)
+      process.exit(failCount > 0 ? 1 : 0)
     } catch (err) {
       logger.error(err.message || 'unknown exception')
       process.exit(1)
@@ -86,8 +86,8 @@ const batchCommand = cli.command('batch <...urls>', '批量下载多个知识库
 addCommonOption(batchCommand)
   .action(async (urls: string[], options: ICliOptions) => {
     try {
-      await downloadBooksFromUrls(urls, options)
-      process.exit(0)
+      const failedBookCount = await downloadBooksFromUrls(urls, options)
+      process.exit(failedBookCount > 0 ? 1 : 0)
     } catch (err) {
       logger.error(err.message || 'unknown exception')
       process.exit(1)
@@ -97,10 +97,11 @@ addCommonOption(batchCommand)
 // 子命令 user 下载当前账号的所有知识库
 const userCommand = cli.command('user', '下载当前账号的所有知识库')
 addCommonOption(userCommand)
+  .option('--host <host>', '企业私有域地址{CUSTOM_NEW_LINE(eg: --host https://yuque.company.com)}')
   .action(async (options: ICliOptions) => {
     try {
-      await downloadUserBooks(options)
-      process.exit(0)
+      const failedBookCount = await downloadUserBooks(options)
+      process.exit(failedBookCount > 0 ? 1 : 0)
     } catch (err) {
       logger.error(err.message || 'unknown exception')
       process.exit(1)

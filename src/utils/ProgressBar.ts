@@ -44,20 +44,43 @@ export class ProgressBar {
   }
 
   async getProgress(): Promise<IProgress> {
-    let progressInfo = []
+    let progressInfo: IProgress = []
     try {
       const progressInfoStr = await fs.readFile(this.progressFilePath, {encoding: 'utf8'})
       progressInfo = JSON.parse(progressInfoStr)
     } catch (err) {
       if (err && err.code === 'ENOENT') {
-        await fs.writeFile(
-          this.progressFilePath,
-          JSON.stringify(progressInfo),
-          {encoding: 'utf8'}
-        )
+        await this.writeProgress([])
+      } else {
+        // JSON 损坏(进程中断、并发写)时不再静默当成空进度，先备份再告警
+        const corruptPath = `${this.progressFilePath}.corrupt`
+        try {
+          await fs.rename(this.progressFilePath, corruptPath)
+        } catch (renameErr) {
+          logger.warn(`备份损坏的进度文件失败: ${renameErr.message}`)
+        }
+        logger.warn(`进度文件解析失败，已备份为 ${corruptPath}，本次按全新下载处理: ${err?.message ?? err}`)
+        progressInfo = []
       }
     }
     return progressInfo
+  }
+
+  /** 原子写：先写临时文件再 rename，避免进程中断留下截断的 JSON */
+  async writeProgress(progressInfo: IProgress) {
+    if (this.disableProgressJSON) return
+    const tmpPath = `${this.progressFilePath}.${process.pid}.tmp`
+    await fs.writeFile(tmpPath, JSON.stringify(progressInfo), {encoding: 'utf8'})
+    // Windows 上杀毒软件/索引服务短暂占用文件时 rename 会报 EPERM/EBUSY，重试几次
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        await fs.rename(tmpPath, this.progressFilePath)
+        return
+      } catch (err) {
+        if (attempt === 2) throw err
+        await new Promise(resolve => setTimeout(resolve, 100 * (attempt + 1)))
+      }
+    }
   }
 
   async updateProgress(progressItem: IProgressItem, isSuccess: boolean) {
@@ -75,11 +98,7 @@ export class ProgressBar {
         this.progressInfo.push(progressItem)
       }
       if (!this.disableProgressJSON) {
-        await fs.writeFile(
-          this.progressFilePath,
-          JSON.stringify(this.progressInfo),
-          {encoding: 'utf8'}
-        )
+        await this.writeProgress(this.progressInfo)
       }
     }
     if (this.bar) {

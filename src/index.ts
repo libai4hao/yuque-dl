@@ -54,7 +54,7 @@ export async function main(url: string, options: ICliOptions) {
   if (!options.incremental && progressBar.curr == total) {
     if (progressBar.bar) progressBar.bar.stop()
     logger.info(`√ 已完成: ${bookPath}`)
-    return
+    return 0
   }
 
   const uuidMap = new Map<string, IProgressItem>()
@@ -69,7 +69,7 @@ export async function main(url: string, options: ICliOptions) {
   }
   const articleUrlPrefix = url.replace(new RegExp(`(.*?/${bookSlug}).*`), '$1')
   // 下载文章列表
-  await downloadArticleList({
+  const failedArticleCount = await downloadArticleList({
     articleUrlPrefix,
     total,
     uuidMap,
@@ -92,9 +92,13 @@ export async function main(url: string, options: ICliOptions) {
   await summary.genFile()
   logger.info(`√ 生成目录 ${path.resolve(bookPath, 'index.md')}`)
 
-  if (progressBar.curr === total) {
+  if (failedArticleCount > 0) {
+    // 进度条会走到 100%，但确实有失败篇目，这里用告警 + 返回值表达失败
+    logger.error(`✕ 完成但有 ${failedArticleCount} 篇文档失败，重新执行命令会重试失败篇目: ${bookPath}`)
+  } else if (progressBar.curr === total) {
     logger.info(`√ 已完成: ${bookPath}`)
   }
+  return failedArticleCount
 }
 
 /** 批量下载多个知识库 */
@@ -114,7 +118,7 @@ export async function downloadBooksFromUrls(urls: string[], options: ICliOptions
   const totalBooks = bookList.length
   logger.info(`批量下载 ${totalBooks} 个知识库\n`)
 
-  await downloadBatch(bookList, options)
+  return downloadBatch(bookList, options)
 }
 
 /** 下载用户的所有知识库 */
@@ -123,14 +127,15 @@ export async function downloadUserBooks(options: ICliOptions) {
     throw new Error('Token is required for downloading all books. Use -t <token>')
   }
 
+  const host = options.host || DEFAULT_DOMAIN
   const books = await getUserBooks({
     token: options.token,
     key: options.key
-  })
+  }, host)
 
   if (books.length === 0) {
     logger.warn('未找到任何知识库')
-    return
+    return 0
   }
 
   const failedBooks: TFailedBooks = []
@@ -139,7 +144,7 @@ export async function downloadUserBooks(options: ICliOptions) {
   for (let i = 0; i < books.length; i++) {
     const book = books[i]
     const userLogin = book.user?.login
-    const bookUrl = `${DEFAULT_DOMAIN}/${userLogin}/${book.slug}`
+    const bookUrl = `${host}/${userLogin}/${book.slug}`
     if (!userLogin) {
       failedBooks.push({ url: bookUrl, error: '无法获取用户登录名' })
       continue
@@ -152,7 +157,7 @@ export async function downloadUserBooks(options: ICliOptions) {
   const totalBooks = bookList.length
   const totalDocs = _books.reduce((sum, b) => sum + (b.items_count || 0), 0)
   logger.info(`找到 ${totalBooks} 个知识库，共 ${totalDocs} 篇文档\n`)
-  await downloadBatch(bookList, options, failedBooks)
+  return downloadBatch(bookList, options, failedBooks)
 }
 
 type TFailedBooks = Array<{ url: string; error: string }>
@@ -164,8 +169,12 @@ async function downloadBatch(bookList: string[], options: ICliOptions, failedBoo
     console.log(colorize(colorize(`[${i + 1}/${total}] 下载: `, 'bold') + `${url}`, 'magenta'))
     console.log('')
     try {
-      await main(url, options)
-      successBooks.push(url)
+      const failedArticleCount = await main(url, options)
+      if (failedArticleCount > 0) {
+        failedBooks.push({ url, error: `${failedArticleCount} 篇文档下载失败` })
+      } else {
+        successBooks.push(url)
+      }
     } catch (e) {
       const errorMsg = e.message || 'unknown error'
       logger.error(`✕ 下载失败: ${url} — ${errorMsg}`)
@@ -182,6 +191,7 @@ async function downloadBatch(bookList: string[], options: ICliOptions, failedBoo
       logger.error(`———— ✕ ${url}: ${error}`)
     })
   }
+  return failedBooks.length
 }
 
 export async function downloadDocsFromUrls(urls: string[], options: ICliOptions) {
@@ -312,4 +322,5 @@ export async function downloadDocsFromUrls(urls: string[], options: ICliOptions)
       logger.error(`———— ${error}`)
     })
   }
+  return failCount
 }

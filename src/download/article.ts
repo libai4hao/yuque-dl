@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { access, writeFile } from 'node:fs/promises'
 import { stdout, env } from 'node:process'
 import ora, { type Ora } from 'ora'
 import mdImg from 'pull-md-img'
@@ -203,8 +203,11 @@ export async function downloadArticle(params: DownloadArticleParams): Promise<Do
       const e = errorInfo[0]
       let errMessage = '图片下载失败(失败的以远程链接保存): '
       errMessage = e.url ? `${errMessage}${e.error?.message} ${e.url.slice(0, 20)}...` : `${errMessage}${e.message}`
-      // 图片下载 md文档按远程图片保存
-      await writeFile(saveFilePath, handleMdData(mdData, handleMdDataOptions))
+      // 仅当此前没有成功文件时才写入“远程链接版”，避免把已经图片本地化的好版本覆盖降级
+      const fileExists = await access(saveFilePath).then(() => true).catch(() => false)
+      if (!fileExists) {
+        await writeFile(saveFilePath, handleMdData(mdData, handleMdDataOptions))
+      }
       stopProgress()
       // throw new Error(`${errMessage}\n${errMessageList}`)
       throw new Error(`${errMessage}`)

@@ -98,7 +98,8 @@ describe('yuque-dl doc', () => {
       '-d', '.',
     ])
     console.log('stdout', stdout)
-    expect(exitCode).toBe(0)
+    // 存在失败文档时退出码为 1，便于脚本/CI 判断
+    expect(exitCode).toBe(1)
     expect(stdout).toMatch(/√ 已完成.*[\\/]知识库是什么\.md/g)
     expect(stdout).toMatch('✕ 下载失败: https://www.yuque.com/yuque/thyzgp/404')
   })
@@ -146,7 +147,8 @@ describe('yuque-dl batch', () => {
       '-d', '.',
     ])
 
-    expect(exitCode).toBe(0)
+    // 存在失败知识库时退出码为 1
+    expect(exitCode).toBe(1)
     expect(stdout).toMatch(/下载完成: 1\/2 个知识库成功/g)
     expect(stdout).toMatch(/失败 1 个/g)
     expect(stdout).toMatch('———— ✕ https://www.yuque.com/yuque/404: Request failed with status code 404')

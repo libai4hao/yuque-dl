@@ -71,7 +71,12 @@ export async function downloadAttachments(params: Attachments.IDownloadAttachmen
       fileName: item.fileName
     })
   })
-  const downloadFileInfo = await Promise.all(promiseList).finally(spinnerStop)
+  // 用 allSettled 而不是 all，单个附件失败不影响其它附件落盘
+  const results = await Promise.allSettled(promiseList).finally(spinnerStop)
+  const downloadFileInfo = results
+    .filter((item): item is PromiseFulfilledResult<{ fileUrl: string, savePath: string }> => item.status === 'fulfilled')
+    .map(item => item.value)
+  const failedResults = results.filter((item): item is PromiseRejectedResult => item.status === 'rejected')
 
   let resMdData = mdData
   downloadFileInfo.forEach(info => {
@@ -84,6 +89,10 @@ export async function downloadAttachments(params: Attachments.IDownloadAttachmen
 
   function spinnerStop() {
     if (spinner) spinner.stop()
+  }
+  if (failedResults.length > 0) {
+    const firstReason = failedResults[0].reason
+    throw new Error(`${failedResults.length}/${results.length} 个附件下载失败: ${firstReason?.message || firstReason}`)
   }
   return {
     mdData: resMdData

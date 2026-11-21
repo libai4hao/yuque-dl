@@ -63,7 +63,7 @@ async function createVitePressConfig(root: string) {
   const config = `
   import {fixHtmlTags} from './bundle.mjs'
   export default {
-    title: "${bookName}",
+    title: ${JSON.stringify(bookName)},
     themeConfig: {
       search: {
         provider: 'local'
@@ -236,5 +236,7 @@ async function createSideBarItems (
 }
 
 function removePathUUID(itemName: string) {
-  return itemName.replace(/_.*?$/g, '')
+  // 只去掉末尾的 uuid（如 “如何批量复制_移动文档_GBH7c6gHmyjMmByS”），
+  // uuid 可能含 - 与 _，且从第一个下划线截断会误伤标题本身
+  return itemName.replace(/_[0-9A-Za-z_-]{10,}$/, '')
 }

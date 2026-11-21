@@ -104,12 +104,12 @@ export async function downloadArticleList(params: IDownloadArticleListParams) {
     const rawPathTitleList = [...(preItem.rawPathTitleList || []), fileName]
     const pathIdList = [...preItem.pathIdList, item.uuid]
     let mdPath = [...preItem.pathTitleList, `${fileName}_${item.uuid}.md`].map(fixPath).join('/')
-    let rawMdPath =  [...preItem.pathTitleList, `${fileName}.md`].map(fixPath).join('/')
+    let rawMdPath =  [...(preItem.rawPathTitleList || []), `${fileName}.md`].map(fixPath).join('/')
     let savePath = preItem.pathTitleList.map(fixPath).join('/')
     // 是标题也是文档
     if (itemType === ARTICLE_CONTENT_TYPE.DOC && item['child_uuid']) {
       mdPath = [...preItem.pathTitleList, `${fileName}_${item.uuid}`, 'index.md'].map(fixPath).join('/')
-      rawMdPath= [...preItem.pathTitleList, `${fileName}`, 'index.md'].map(fixPath).join('/')
+      rawMdPath= [...(preItem.rawPathTitleList || []), `${fileName}`, 'index.md'].map(fixPath).join('/')
       savePath = pathTitleList.map(fixPath).join('/')
     }
     const progressItem = {
@@ -190,4 +190,6 @@ export async function downloadArticleList(params: IDownloadArticleListParams) {
       logger.info(`———— √ ${item.articleInfo.saveFilePath}`)
     })
   }
+  // 返回失败篇数，供调用方决定退出码
+  return errArticleCount
 }
