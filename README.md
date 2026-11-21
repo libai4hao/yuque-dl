@@ -205,6 +205,22 @@ yuque-dl "https://www.yuque.com/yuque/thyzgp" -t="-a123"
 
 ![attachments](https://github.com/user-attachments/assets/6e764abf-0da6-4fb8-ab96-7d027830b291)
 
+3. 图片全部 403 / 提示「N 篇文档共 M 张图片未本地化」
+
+语雀的图片转发签名 key 会轮换。轮换后旧版本签出的 sign 全部失效，表现为图片 403；
+现在不再因此中断整篇，正文按远程链接保存并汇总提示，文档不会重复下载。
+
+临时解决：用环境变量注入新 key，无需等新版本。
+
+```bash
+# Windows PowerShell
+$env:YUQUE_IMAGE_SIGN_KEY = '新key'
+# Linux / macOS
+export YUQUE_IMAGE_SIGN_KEY='新key'
+```
+
+注意：降级文档的进度仍记为完成，`--incremental` 不会再回头补图。修好 key 后需要删掉该库（或对应篇目）的 `progress.json` 再跑一次。
+
 ## Tips
 
 由于网络波动下载失败的，重新运行即可，已下载的进度不会受到影响

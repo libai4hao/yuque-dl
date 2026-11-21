@@ -1,5 +1,14 @@
 import crypto from 'node:crypto'
+import { env } from 'node:process'
 import { IMAGE_SING_KEY } from '../constant'
+
+// 签名 key 由静态常量改为可用环境变量覆盖：
+// 语雀轮换该 key 时无需等发版，也便于在 CI/私有部署里统一注入
+function getImageSignKey() {
+  // 空白值视为未设置，避免误把空白当 key 签出全错签名
+  const override = (env.YUQUE_IMAGE_SIGN_KEY || '').trim()
+  return override || IMAGE_SING_KEY
+}
 
 function isCaptureImageURL(url: string, imageServiceDomains: string[]) {
   // try Invalid URL
@@ -14,7 +23,7 @@ function isCaptureImageURL(url: string, imageServiceDomains: string[]) {
 
 export function genSign(url: string) {
   const hash = crypto.createHash('sha256')
-  hash.update(`${IMAGE_SING_KEY}${url}`)
+  hash.update(`${getImageSignKey()}${url}`)
   return hash.digest('hex')
 }
 

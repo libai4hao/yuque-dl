@@ -31,6 +31,8 @@ export async function downloadArticleList(params: IDownloadArticleListParams) {
   let errArticleCount = 0
   let totalArticleCount = 0
   let warnArticleCount = 0
+  let imgFailedCount = 0
+  const imgFailedInfo: Array<{ path: string, count: number }> = []
   const errArticleInfo: IErrArticleInfo[] = []
   const warnArticleInfo = []
   const updateDownloadList: IUpdateDownloadItem[] = []
@@ -136,13 +138,17 @@ export async function downloadArticleList(params: IDownloadArticleListParams) {
         host,
         imageServiceDomains
       }
-      const { isUpdateDownload } = await downloadArticle({
+      const { isUpdateDownload, imageFailedCount } = await downloadArticle({
         articleInfo,
         progressBar,
         options,
         progressItem,
         oldProgressItem: uuidMap.get(item.uuid)
       })
+      if (imageFailedCount && imageFailedCount > 0) {
+        imgFailedCount += imageFailedCount
+        imgFailedInfo.push({ path: progressItem.path, count: imageFailedCount })
+      }
       if (isUpdateDownload) {
         updateDownloadList.push({
           progressItem,
@@ -182,6 +188,13 @@ export async function downloadArticleList(params: IDownloadArticleListParams) {
       })
     }
     logger.error('o(╥﹏╥)o 由于网络波动或链接失效以上下载失败，可重新执行命令重试(PS:不会影响已下载成功的数据)')
+  }
+  // 图片未本地化的汇总（正文已保留远程链接，不影响成功计数）
+  if (imgFailedCount > 0) {
+    logger.warn(`有 ${imgFailedInfo.length} 篇文档共 ${imgFailedCount} 张图片未本地化（正文按远程链接保存）`)
+    for (const info of imgFailedInfo) {
+      logger.warn(`———— ! ${info.path} (${info.count} 张)`)
+    }
   }
   // 打印更新下载/增量下载
   if (updateDownloadList.length > 0) {

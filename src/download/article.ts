@@ -9,7 +9,7 @@ import { ARTICLE_CONTENT_TYPE, ARTICLE_CONTENT_MAP } from '../constant'
 import { fixInlineCode, fixLatex, fixMarkdownImage, fixPath } from '../parse/fix'
 import { parseSheet } from '../parse/sheet'
 import { captureImageURL } from '../crypto'
-import { formateDate, getMarkdownImageList, isValidDate } from '../utils'
+import { formateDate, getMarkdownImageList, isValidDate, logger } from '../utils'
 
 import type { DownloadArticleParams, DownloadArticleRes, IHandleMdDataOptions, IProgressItem } from '../types'
 import { downloadAttachments } from './attachments'
@@ -38,6 +38,8 @@ export async function downloadArticle(params: DownloadArticleParams): Promise<Do
     host,
     key,
   }
+  let imageFailedCount = 0
+  let skipWrite = false
   const { httpStatus, apiUrl, response } = await getDocsMdData(reqParams)
 
   updateProgressItemTime()
@@ -154,6 +156,10 @@ export async function downloadArticle(params: DownloadArticleParams): Promise<Do
       progressBar.continue()
     }
   }
+  // 行内代码修复只依赖 htmlData，必须在图片块之前完成：
+  // 图片失败降级会提前落盘并跳过后续写入，晚做会让降级文件保留错误的代码转义
+  mdData = fixInlineCode(mdData, htmlData)
+
   // 有图片 且 未忽略图片
   if (imgList.length && !ignoreImg) {
     progressBar.pause()
@@ -195,22 +201,19 @@ export async function downloadArticle(params: DownloadArticleParams): Promise<Do
     }
 
     if (errorInfo.length > 0) {
-      // const errMessage = `图片下载失败(失败的以远程链接保存): \n`
-      // let errMessageList = ''
-      // errorInfo.forEach((e, index) => {
-      //   errMessageList = `${errMessageList} ———————— ${index+1}. ${e.error?.message}: ${e.url} \n`
-      // })
       const e = errorInfo[0]
       let errMessage = '图片下载失败(失败的以远程链接保存): '
       errMessage = e.url ? `${errMessage}${e.error?.message} ${e.url.slice(0, 20)}...` : `${errMessage}${e.message}`
-      // 仅当此前没有成功文件时才写入“远程链接版”，避免把已经图片本地化的好版本覆盖降级
+      imageFailedCount = errorInfo.length
+      // 已有成功文件时保留旧版本，避免把已经图片本地化的好版本覆盖降级
       const fileExists = await access(saveFilePath).then(() => true).catch(() => false)
+      skipWrite = true
       if (!fileExists) {
         await writeFile(saveFilePath, handleMdData(mdData, handleMdDataOptions))
       }
       stopProgress()
-      // throw new Error(`${errMessage}\n${errMessageList}`)
-      throw new Error(`${errMessage}`)
+      // 图片失败降级为告警：正文按远程链接保存、进度照写，不因一张图让整篇失败
+      logger.warn(`图片未本地化 ${imageFailedCount} 张，已保留远程链接: 《${articleTitle}》 ${errMessage}`)
     }
     stopProgress()
   }
@@ -228,16 +231,18 @@ export async function downloadArticle(params: DownloadArticleParams): Promise<Do
   }
 
   try {
-    mdData = fixInlineCode(mdData, htmlData)
-    await writeFile(saveFilePath, handleMdData(mdData, handleMdDataOptions))
-    // 保存后检查附件是否下载失败， 优先图片下载错误显示 图片下载失败直接就 throw不会走到这里
+    if (!skipWrite) {
+      await writeFile(saveFilePath, handleMdData(mdData, handleMdDataOptions))
+    }
+    // 保存后检查附件是否下载失败
     if (attachmentsErrInfo.length > 0) {
       throw new Error(attachmentsErrInfo[0])
     }
     return {
       needDownload,
       isUpdateDownload,
-      isDownloadFinish: true
+      isDownloadFinish: true,
+      imageFailedCount
     }
   } catch(e) {
     throw new Error(`${e.message}`)

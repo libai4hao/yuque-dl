@@ -83,6 +83,8 @@ export interface DownloadArticleRes {
   needDownload: boolean,
   isUpdateDownload: boolean,
   isDownloadFinish: boolean
+  /** 未本地化的图片张数（正文已保留远程链接，不影响进度） */
+  imageFailedCount?: number
 }
 
 export interface IHandleMdDataOptions {

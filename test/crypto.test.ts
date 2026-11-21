@@ -24,4 +24,16 @@ describe('captureImageURL', () => {
     const data = captureImageURL(imgUrl, imageServiceDomains)
     expect(data).toBe(imgUrl)
   })
+
+  it('YUQUE_IMAGE_SIGN_KEY 覆盖默认签名 key', () => {
+    const imgUrl = 'https://www.baidu2.com/logo.jpg'
+    const defaultSign = genSign(imgUrl)
+    process.env.YUQUE_IMAGE_SIGN_KEY = 'rotated-key'
+    try {
+      expect(genSign(imgUrl)).not.toBe(defaultSign)
+    } finally {
+      delete process.env.YUQUE_IMAGE_SIGN_KEY
+    }
+    expect(genSign(imgUrl)).toBe(defaultSign)
+  })
 })
