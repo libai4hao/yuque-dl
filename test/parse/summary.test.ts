@@ -1,24 +1,139 @@
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { mkdtemp } from 'node:fs/promises'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { TestTools } from '../helpers/TestTools'
 import Summary from '../../src/parse/Summary'
 
-describe('Summary', () => {
-  let bookPath: string
-  beforeEach(async () => {
-    bookPath = await mkdtemp(join(tmpdir(), 'yuque-summary-'))
+let testTools: TestTools
+
+describe('summary', () => {
+  beforeEach(() => {
+    testTools = new TestTools()
+  })
+
+  afterEach(() => {
+    testTools.cleanup()
+  })
+  it('should work', async () => {
+    const summary = new Summary({
+      bookPath: testTools.cwd,
+      bookName: 'Test Book',
+      bookDesc: 'This is a test book',
+      uuidMap: new Map([
+        ['001', {
+          toc: {
+            title: 'Title1',
+            type: 'TITLE',
+            uuid: '001',
+            parent_uuid: '000',
+            child_uuid: ''
+          }
+        } as any],
+        ['002', {
+          path: '002/doc.md',
+          toc: {
+            title: 'DOC1',
+            type: 'DOC',
+            uuid: '002',
+            parent_uuid: '001',
+            child_uuid: ''
+          }
+        } as any],
+        ['003', {
+          toc: {
+            title: 'Title2',
+            type: 'TITLE',
+            uuid: '003',
+            parent_uuid: '000',
+            child_uuid: ''
+          }
+        } as any],
+        ['004', {
+          path: '004/doc.md',
+          toc: {
+            title: 'DOC2',
+            type: 'DOC',
+            uuid: '004',
+            parent_uuid: '003',
+            child_uuid: ''
+          }
+        } as any],
+        ['006', {
+          path: '006/doc.md',
+          toc: {
+            title: 'DOC3',
+            type: 'DOC',
+            uuid: '006',
+            parent_uuid: '005',
+            child_uuid: ''
+          }
+        } as any],
+        ['005', {
+          toc: {
+            title: 'Title2-1',
+            type: 'TITLE',
+            uuid: '005',
+            parent_uuid: '003',
+            child_uuid: ''
+          }
+        } as any],
+      ])
+    })
+    await summary.genFile()
+    const data = readFileSync(path.join(testTools.cwd, 'index.md'))
+    expect(data.toString()).toMatchSnapshot()
+  })
+
+  // 标题也是文档
+  it('the title is also a doc', async () => {
+    const summary = new Summary({
+      bookPath: testTools.cwd,
+      bookName: 'Test Book',
+      bookDesc: 'This is a test book',
+      uuidMap: new Map([
+        ['001', {
+          path: '001/doc.md',
+          toc: {
+            title: 'Title1',
+            type: 'DOC',
+            uuid: '001',
+            parent_uuid: '000',
+            child_uuid: '002'
+          }
+        } as any],
+        ['002', {
+          path: '002/doc.md',
+          toc: {
+            title: 'DOC1',
+            type: 'DOC',
+            uuid: '002',
+            parent_uuid: '001',
+            child_uuid: ''
+          }
+        } as any],
+      ])
+    })
+    await summary.genFile()
+    const data = readFileSync(path.join(testTools.cwd, 'index.md'))
+    expect(data.toString()).toMatchSnapshot()
   })
 
   it('should remove all whitespace from toc text', async () => {
     const summary = new Summary({
-      bookPath,
-      bookName: '测试书',
+      bookPath: testTools.cwd,
+      bookName: 'Test Book',
       uuidMap: new Map([
-        ['uuid-1', {
-          path: '目标文档.md',
-          toc: { title: 'first second  third', uuid: 'uuid-1', type: 'link', parent_uuid: '', child_uuid: '', url: 'https://example.com/x' }
-        } as any]
+        ['001', {
+          path: '001/doc.md',
+          toc: {
+            title: 'first second  third',
+            type: 'LINK',
+            uuid: '001',
+            parent_uuid: '',
+            child_uuid: '',
+            url: 'https://example.com/x'
+          }
+        } as any],
       ])
     })
     const md = await summary.genFile()
