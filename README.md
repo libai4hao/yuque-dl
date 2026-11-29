@@ -33,7 +33,7 @@ $ yuque-dl --help
     <url>                语雀知识库url
     batch <...urls>      批量下载多个知识库
     user                 下载当前账号的所有知识库
-    doc <...urls>        下载单个或多个文档
+    doc <...urls>        下载单个或多个文档(必须指定-t参数)
     server <serverPath>  启动web服务
 
   For more info, run any command with the `--help` flag:
@@ -88,9 +88,12 @@ yuque-dl user -t "your_yuque_session_token"
 
 # 指定输出目录
 yuque-dl user -t "token" -d ./my-yuque-backup
+
+# 企业自定义域需加 --host
+yuque-dl user -t "token" --host https://yuque.company.com
 ```
 
-> 必须带 -t 指定token
+> 必须带 -t 指定token；企业自定义域（非 yuque.com）还需 --host 指定域名
 
 
 批量下载多个知识库
@@ -124,6 +127,8 @@ yuque-dl "https://www.yuque.com/yuque/thyzgp" -t "abcd..."
 企业服务有自己的域名(黄色语雀logo)，非`yuque.com`结尾, 如`https://yuque.antfin.com/r/zone`
 
 这种情况 token的key不唯一, 不一定是为`_yuque_session` 需用户使用 `-k` 指定 token的key,`-t` 指定 token的值。
+
+`user` 子命令下载全部知识库时同样需要加 `--host`，如 `yuque-dl user -t "token" --host https://yuque.antfin.com`。
 
 至于`key`具体是什么只能靠用户自己在 `浏览器Devtools-> Application -> Cookies` 里找了🤔
 
@@ -238,6 +243,7 @@ export YUQUE_IMAGE_SIGN_KEY='新key'
 - 图片 URL 拼进正则前先转义，签名 URL 里的 `?`、`&`、括号不会造成替换失效或整篇报错。
 - 只用 `--ignore-img` + 忽略附件时不再额外请求正文 HTML；表格文档复用已有响应，单篇请求次数从 3 次降到 1–2 次。
 - 用户知识库列表分页加上了上限，接口异常时不会无限翻页。
+- 下载流更稳：命中登录页（需 token）时立即销毁响应流；下载过程中超过空闲超时（默认 60 秒无数据）会主动断开并清理 `.part`，不会让整个命令挂死。
 
 ## Tips
 
