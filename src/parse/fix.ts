@@ -28,6 +28,11 @@ export function fixLatex(mdData: string) {
   return fixMaData
 }
 
+/** 转义正则元字符：图片 URL 普遍带 ?、&、( 等，直接拼进 RegExp 会失配甚至抛错 */
+function escapeRegExp(str: string) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 // 根据html接口返回的图片修复 md接口返回的图片 url
 export function fixMarkdownImage(imgList: string[], mdData: string, htmlData: string) {
   if (!htmlData) return mdData
@@ -48,32 +53,33 @@ export function fixMarkdownImage(imgList: string[], mdData: string, htmlData: st
       }
     }
   }
-  const replaceURLCountMap = new Map()
+  const replaceURLCountMap = new Map<string, number>()
   imgList.forEach((imgUrl) => {
-    const {origin, pathname} = new URL(imgUrl)
-    const matchURL = `${origin}${pathname}`
-
-    const targetURL = htmlImgDataList.find((item, index) => {
-      const reg = new RegExp(`${matchURL}.*?`)
-      const isFind = reg.test(item)
-      if (isFind) htmlImgDataList.splice(index, 1)
-      return isFind
-    })
-    // console.log(imgUrl, ' -> ',targetURL)
-    if (targetURL) {
-      const reg = new RegExp(imgUrl, 'g')
-      const count = replaceURLCountMap.get(imgUrl) || 0
-      let temp = 0
-      mdData = mdData.replace(reg, (match) => {
-        let res = match
-        if (temp === count) {
-          res = targetURL
-        }
-        temp = temp + 1
-        return res
-      })
-      replaceURLCountMap.set(imgUrl, count + 1)
+    let matchURL = ''
+    try {
+      const {origin, pathname} = new URL(imgUrl)
+      matchURL = `${origin}${pathname}`
+    } catch {
+      // 非法 URL 直接跳过，避免整篇下载被一条坏链接带崩
+      return
     }
+    // 用 includes 匹配，不把 URL 拼进正则（? 会被当成量词）
+    const index = htmlImgDataList.findIndex(item => item.includes(matchURL))
+    if (index < 0) return
+    const targetURL = htmlImgDataList.splice(index, 1)[0]
+    if (!targetURL) return
+    const reg = new RegExp(escapeRegExp(imgUrl), 'g')
+    const count = replaceURLCountMap.get(imgUrl) || 0
+    let temp = 0
+    mdData = mdData.replace(reg, (match) => {
+      let res = match
+      if (temp === count) {
+        res = targetURL
+      }
+      temp = temp + 1
+      return res
+    })
+    replaceURLCountMap.set(imgUrl, count + 1)
   })
   return mdData
 }
@@ -89,6 +95,24 @@ export function fixPath(dirPath: string) {
       .replace(/\(/g, '（')
       .replace(/\)/g, '）')
   )
+}
+
+const RESERVED_FILE_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
+
+/**
+ * 把文档里拿到的名字净化成可安全落盘的文件名：
+ * 去掉路径分隔符（只保留末段，杜绝 ../ 越界）、非法字符、结尾的点与空格、Windows 保留名。
+ */
+export function safeFileName(name: string, fallback = 'file') {
+  const segments = (name || '').replace(/\\/g, '/').split('/')
+  const base = segments.filter(Boolean).pop() || ''
+  let fileName = base
+    .replace(/[\\/:*?"<>|\n\r]/g, '_')
+    .replace(/[. ]+$/g, '')
+    .trim()
+  if (!fileName || fileName === '.' || fileName === '..') fileName = fallback
+  if (RESERVED_FILE_NAME.test(fileName.split('.')[0])) fileName = `_${fileName}`
+  return fileName
 }
 
 

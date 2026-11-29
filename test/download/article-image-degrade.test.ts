@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TestTools } from '../helpers/TestTools'
 
@@ -71,5 +71,41 @@ describe('downloadArticle 图片失败降级', () => {
     const content = readFileSync(saveFilePath, 'utf8')
     expect(content).toContain('https://cdn.example.com/a.png')
     expect(content).not.toContain('./img/')
+  })
+
+  // 已有成功文件时不能把旧版本覆盖成降级版，同时要把未本地化张数记进进度，
+  // 供 --incremental 下次重跑补图
+  it('已有旧文件时保留旧内容，并把 imageFailed 记进进度', async () => {
+    const saveFilePath = path.join(testTools.cwd, 'keep.md')
+    writeFileSync(saveFilePath, 'OLD CONTENT WITH LOCAL IMG', 'utf8')
+    const progressItem: any = { toc: { uuid: 'img-failed-uuid-2' } }
+
+    const res = await downloadArticle({
+      articleInfo: {
+        savePath: testTools.cwd,
+        saveFilePath,
+        host: 'https://www.yuque.com',
+        uuid: 'img-failed-uuid-2',
+        articleTitle: '标题',
+        articleUrl: 'https://www.yuque.com/yuque/base1/two',
+        itemUrl: 'two',
+        bookId: 1111,
+        imageServiceDomains: []
+      } as any,
+      progressBar: {
+        pause: vi.fn(),
+        continue: vi.fn()
+      } as any,
+      options: {
+        token: 'token',
+        key: 'key',
+        hideFooter: true
+      } as any,
+      progressItem
+    })
+
+    expect(res.imageFailedCount).toBe(1)
+    expect(readFileSync(saveFilePath, 'utf8')).toBe('OLD CONTENT WITH LOCAL IMG')
+    expect(progressItem.imageFailed).toBe(1)
   })
 })

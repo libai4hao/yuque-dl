@@ -234,6 +234,12 @@ export async function downloadArticle(params: DownloadArticleParams): Promise<Do
     if (!skipWrite) {
       await writeFile(saveFilePath, handleMdData(mdData, handleMdDataOptions))
     }
+    // 把未本地化的图片张数记进进度：下次 --incremental 会据此重跑补图
+    if (imageFailedCount > 0) {
+      progressItem.imageFailed = imageFailedCount
+    } else if (progressItem.imageFailed) {
+      delete progressItem.imageFailed
+    }
     // 保存后检查附件是否下载失败
     if (attachmentsErrInfo.length > 0) {
       throw new Error(attachmentsErrInfo[0])
@@ -309,6 +315,14 @@ function checkProgressItemUpdate(progressItem: IProgressItem, oldProgressItem?: 
     isFirstDownload: true,
     isUpdateDownload: false,
     needDownload: true
+  }
+  // 上次图片未本地化：时间戳不可比也要重跑，补完图后 imageFailed 归零
+  if (oldProgressItem?.imageFailed && oldProgressItem.imageFailed > 0) {
+    return {
+      needDownload: true,
+      isUpdateDownload: true,
+      isFirstDownload: false
+    }
   }
   if (!progressItem.contentUpdatedAt || !oldProgressItem || !oldProgressItem?.contentUpdatedAt) {
     return defaultRes

@@ -1,4 +1,5 @@
 import * as stream from 'node:stream'
+import path from 'node:path'
 import { promisify } from 'node:util'
 import { createWriteStream } from 'node:fs'
 import axios from 'axios'
@@ -11,6 +12,18 @@ interface IDownloadFileParams {
   token?: string
   key?: string,
   fileName: string
+}
+
+/**
+ * 解析出落盘路径，并确保它仍在 dir 目录内（防御 ../ 之类的越界写入）
+ */
+export function resolveInside(dir: string, fileName: string) {
+  const baseDir = path.resolve(dir)
+  const targetPath = path.resolve(baseDir, fileName)
+  if (targetPath !== baseDir && !targetPath.startsWith(baseDir + path.sep)) {
+    throw new Error(`非法文件名，拒绝写到目录外: ${fileName}`)
+  }
+  return targetPath
 }
 
 const finished = promisify(stream.finished)

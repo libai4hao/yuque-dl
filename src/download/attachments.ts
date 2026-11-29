@@ -3,7 +3,8 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import ora from 'ora'
 
-import { downloadFile } from './common'
+import { downloadFile, resolveInside } from './common'
+import { safeFileName } from '../parse/fix'
 import type { Attachments } from '../types/Attachments'
 
 const mdUrlReg = /\[(.*?)\]\((.*?)\)/g
@@ -102,9 +103,10 @@ export async function downloadAttachments(params: Attachments.IDownloadAttachmen
 function parseAttachments(mdData: string, attachmentsDirPath: string): Attachments.IAttachmentsItem | false {
   const [, rawFileName, url] = AttachmentsReg.exec(mdData) || []
   if (!url) return false
-  const fileName = rawFileName || url.split('/').at(-1)
+  // 链接文本来自文档正文，必须净化后再拼路径（去掉 ../、非法字符、Windows 保留名）
+  const fileName = safeFileName(rawFileName || url.split('/').at(-1) || '', 'attachment')
   if (!fileName) return false
-  const currentFilePath = path.join(attachmentsDirPath, fileName)
+  const currentFilePath = resolveInside(attachmentsDirPath, fileName)
   return {
     fileName,
     url,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fixLatex, fixMarkdownImage, fixPath, fixInlineCode } from '../../src/parse/fix'
+import { fixLatex, fixMarkdownImage, fixPath, fixInlineCode, safeFileName } from '../../src/parse/fix'
 import { getMarkdownImageList } from '../../src/utils'
 
 
@@ -55,6 +55,20 @@ describe('fixMarkdownImage', () => {
     expect(data).toMatchSnapshot()
 
   })
+
+  // 图片 URL 带 query（语雀 CDN 的 ?x-oss-process=...）时，早期实现把 URL 直接拼进 RegExp，
+  // '?' 被当成量词导致替换静默失效。回归用例锁住这个行为。
+  it('url with query string is replaced', () => {
+    const imgUrl = 'https://cdn.nlark.com/yuque/0/2024/png/123/abc.png?x-oss-process=image%2Fwatermark,image_a,b'
+    const mdData = `# Test\n\n![](${imgUrl})\n`
+    const freshSrc = 'https://cdn.nlark.com/yuque/0/2024/png/123/abc.png'
+    const htmlData = `<card type="inline" name="image" value="data:${encodeURIComponent(JSON.stringify({ src: freshSrc }))}"></card>`
+
+    const data = fixMarkdownImage(getMarkdownImageList(mdData), mdData, htmlData)
+
+    expect(data).toContain(`![](${freshSrc})`)
+    expect(data).not.toContain('x-oss-process')
+  })
 })
 
 describe('fixPath', () => {
@@ -63,7 +77,28 @@ describe('fixPath', () => {
   })
 })
 
-describe('fixInlineCode', () => {
+describe('safeFileName', () => {
+  it('只保留末段，杜绝 ../ 越界', () => {
+    expect(safeFileName('../../etc/passwd')).toBe('passwd')
+    expect(safeFileName('..\\..\\evil.exe')).toBe('evil.exe')
+  })
+
+  it('过滤非法字符与 Windows 保留名', () => {
+    expect(safeFileName('a<b>c:d?.pdf')).toBe('a_b_c_d_.pdf')
+    expect(safeFileName('CON')).toBe('_CON')
+    expect(safeFileName('lpt1.txt')).toBe('_lpt1.txt')
+  })
+
+  it('空名与占位名回退', () => {
+    expect(safeFileName('')).toBe('file')
+    expect(safeFileName('..')).toBe('file')
+    expect(safeFileName('   ')).toBe('file')
+  })
+
+  it('正常中文名保持不变', () => {
+    expect(safeFileName('测试 文档.pdf')).toBe('测试 文档.pdf')
+  })
+})
 
 // 正常的行内代码: `123213`
 // 带color的行内代码: `<font style="color:#FBDE28;">123213</font>`
@@ -76,6 +111,7 @@ describe('fixInlineCode', () => {
 // 实际带有行内代码带有html标签: `<font style="color:#FBDE28;">123</font>`
 // 实际带有行内代码带有html标签2: `**<font style="color:#FBDE28;">123</font>**`
 
+describe('fixInlineCode', () => {
   it('should work', () => {
     // 行内代码 无markdown无html
     const mdData = '`123213`'

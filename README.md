@@ -222,7 +222,7 @@ $env:YUQUE_IMAGE_SIGN_KEY = '新key'
 export YUQUE_IMAGE_SIGN_KEY='新key'
 ```
 
-注意：降级文档的进度仍记为完成，`--incremental` 不会再回头补图。修好 key 后需要删掉该库（或对应篇目）的 `progress.json` 再跑一次。
+注意：降级文档会在 `progress.json` 里记下未本地化的图片张数（`imageFailed`）。修好 key 后加 `--incremental` 重跑，这些文档会自动补图，无需手工删 `progress.json`。
 
 ## Tips
 

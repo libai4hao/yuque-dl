@@ -133,7 +133,9 @@ export interface IProgressItem {
   createAt?: string,
   contentUpdatedAt?: string,
   publishedAt?: string,
-  firstPublishedAt?: string
+  firstPublishedAt?: string,
+  /** 上次下载时未本地化的图片张数，>0 时 --incremental 会重跑该篇补图 */
+  imageFailed?: number
 }
 export type IProgress = IProgressItem[]
 

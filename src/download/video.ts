@@ -6,7 +6,8 @@ import axios from 'axios'
 
 import { genCommonOptions } from '../api'
 import { getAst, getLinkList, ILinkItem, toMd } from '../parse/ast'
-import { downloadFile } from './common'
+import { downloadFile, resolveInside } from './common'
+import { safeFileName } from '../parse/fix'
 import type { Video } from '../types/Video'
 
 
@@ -225,7 +226,7 @@ async function getRealVideoInfo(
       token
     })
     if (!res) return false
-    const fileName =  videoInfo.name ?? videoInfo.videoId.split('/').at(-1) ?? videoInfo.videoId
+    const fileName = safeFileName(videoInfo.name ?? videoInfo.videoId.split('/').at(-1) ?? videoInfo.videoId, 'video')
     return {
       videoInfo: {
         ...videoInfo,
@@ -233,7 +234,7 @@ async function getRealVideoInfo(
       },
       astNode: link,
       fileName,
-      currentFilePath: path.join(attachmentsDirPath, fileName)
+      currentFilePath: resolveInside(attachmentsDirPath, fileName)
     }
   })
   const parseVideoInfoList = await Promise.all(parseVideoInfoPromiseList)
@@ -278,7 +279,10 @@ async function getRealHtmlVideoInfo(
       token
     })
     if (!res) return false
-    const fileName = (type === 'audio' ? videoItem?.fileName : videoItem.name) ?? videoItem.id
+    const fileName = safeFileName(
+      (type === 'audio' ? videoItem?.fileName : videoItem.name) ?? videoItem.id ?? '',
+      type === 'audio' ? 'audio' : 'video'
+    )
     return {
       videoInfo: {
         ...videoItem,
@@ -286,7 +290,7 @@ async function getRealHtmlVideoInfo(
       },
       type,
       fileName,
-      currentFilePath: path.join(attachmentsDirPath, fileName)
+      currentFilePath: resolveInside(attachmentsDirPath, fileName)
     }
   })
   const parseVideoInfoList = await Promise.all(parseVideoInfoPromiseList)
