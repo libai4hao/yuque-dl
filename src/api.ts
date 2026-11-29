@@ -48,13 +48,22 @@ function getHeaders(params: GetHeaderParams): IReqHeader {
 
 /**
  * 取主域名，用于判断重定向目标与请求源是否同站
- * 只会用于“是否补发 cookie”，取最后两段足够(如 www.yuque.com -> yuque.com)
+ * 只会用于“是否补发 cookie”。
+ * 注意不能简单取最后两段：example.com.cn / example.co.uk 这类
+ * 「二级后缀」取两段会把不同站点判成同一主域，这里对常见二级后缀多看一段。
  */
+const SECOND_LEVEL_LABELS = new Set([
+  'com', 'co', 'net', 'org', 'gov', 'edu', 'ac', 'or', 'ne', 'go', 'mil', 'sch'
+])
+
 function getRegistrableHost(hostname?: string): string {
   if (!hostname) return ''
   const parts = hostname.toLowerCase().split('.').filter(Boolean)
   if (parts.length <= 2) return parts.join('.')
-  return parts.slice(-2).join('.')
+  const lastTwo = parts.slice(-2)
+  // 形如 xxx.com.cn / xxx.co.uk：第二段是二级后缀标签时，主域要取三段
+  if (SECOND_LEVEL_LABELS.has(lastTwo[0])) return parts.slice(-3).join('.')
+  return lastTwo.join('.')
 }
 
 function getHostFromUrl(url?: string): string {
@@ -120,9 +129,12 @@ function parseAppData(html: string): IYuqueAppData | undefined {
 }
 
 
+/**
+ * 密码加密：服务端校验的是「服务器时间戳:密码」。
+ * timestamp 来自页面里的 appData.timestamp（服务器时间），取不到时退回本地时间。
+ */
 function encryptPassword(password: string, timestamp = Date.now()) {
-  const serverTimeOffset = Date.now() - timestamp
-  const passwordText = `${Date.now() - serverTimeOffset}:${password}`
+  const passwordText = `${timestamp}:${password}`
   const chunks = passwordText.match(/.{1,100}/g) || []
   return chunks
     .map(chunk => publicEncrypt({
@@ -149,9 +161,9 @@ export async function verifyPublicPassword(
   const config = genCommonOptions({ ...headerParams, host: url })
   if (!config.headers) {config.headers = {}}
   config.headers.referer = url
-  const { headers: resHeaders } = await axios.put(apiUrl, {
+  const { headers: resHeaders } = await requestWithRetry(() => axios.put(apiUrl, {
     password: encryptPassword(password, jsonData?.timestamp)
-  }, config)
+  }, config))
 
   const cookieList = Reflect.get(resHeaders, 'set-cookie')
   // cookieList 可能是字符串也可能是数组
@@ -283,20 +295,22 @@ export async function getUserBooks(
   host: string = DEFAULT_DOMAIN
 ): Promise<UserBookItem[]> {
   const books: UserBookItem[] = []
-  let offset = 0
   const limit = 50
+  /** 分页上限：接口异常时不至于无限翻页（50 × 40 已远超单账号知识库数量） */
+  const maxPages = 40
 
   try {
-    while (true) {
+    for (let page = 0; page < maxPages; page++) {
+      const offset = page * limit
       const url = `${host}/api/mine/books?limit=${limit}&offset=${offset}`
       const { data } = await requestWithRetry(() => axios.get<{ data: UserBookItem[] }>(
         url,
         genCommonOptions({ ...headerParams, host })
       ))
       const items = data?.data || []
+      if (items.length === 0) break
       books.push(...items)
       if (items.length < limit) break
-      offset += limit
     }
     return books
   } catch (e) {

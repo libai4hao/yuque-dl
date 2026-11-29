@@ -84,7 +84,8 @@ describe('password protected document downloads', () => {
     await downloadDocsFromUrls([doc.url], options)
 
     expect(doc.verificationCookies).toHaveLength(1)
-    expect(doc.contentCookies).toEqual([doc.cookie, doc.cookie])
+    // 本用例关闭了图片与附件，不再额外请求 content，只发一次正文请求
+    expect(doc.contentCookies).toEqual([doc.cookie])
     expect(readFileSync(path.join(testTools.cwd, 'locked-doc.md'), 'utf8'))
       .toContain(singleDocMdData.data.sourcecode)
   })
@@ -100,7 +101,8 @@ describe('password protected document downloads', () => {
 
     for (const doc of [first, second]) {
       expect(doc.verificationCookies).toEqual(['_yuque_session=session-cookie;'])
-      expect(doc.contentCookies).toEqual([doc.cookie, doc.cookie])
+      // 关闭图片与附件后只发一次正文请求
+      expect(doc.contentCookies).toEqual([doc.cookie])
     }
     expect(existsSync(path.join(testTools.cwd, 'first.md'))).toBe(true)
     expect(existsSync(path.join(testTools.cwd, 'second.md'))).toBe(true)

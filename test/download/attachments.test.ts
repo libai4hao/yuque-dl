@@ -1,4 +1,5 @@
 import path from 'node:path'
+import fs from 'node:fs'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
 import { TestTools } from '../helpers/TestTools'
@@ -45,5 +46,9 @@ describe('downloadAttachments', () => {
     }
     const requestPromise =  downloadAttachments(params)
     await expect(requestPromise).rejects.toThrow(/Request failed with status code 404/g)
+    // 失败时不应留下半截文件或 .part 临时文件，避免下次把残缺文件当成已下载
+    const dir = path.join(testTools.cwd, params.attachmentsDir)
+    expect(fs.existsSync(path.join(dir, 'error.pdf'))).toBe(false)
+    expect(fs.existsSync(path.join(dir, 'error.pdf.part'))).toBe(false)
   })
 })

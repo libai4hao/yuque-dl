@@ -54,13 +54,18 @@ export async function downloadArticle(params: DownloadArticleParams): Promise<Do
     }
   }
 
-  const contentType = response?.data?.type?.toLocaleLowerCase() as ARTICLE_CONTENT_TYPE
+  const contentType = response?.data?.type?.toLowerCase() as ARTICLE_CONTENT_TYPE
   let mdData = ''
+  /** 浏览器直接访问拿到的源内容（html），图片修复/音视频/行内代码修正都要用 */
+  let htmlData = ''
+  let htmlDataLoaded = false
   /** 表格类型 */
   if (contentType === ARTICLE_CONTENT_TYPE.SHEET) {
     const {response} = await getDocsMdData(reqParams, false)
     try {
       const rawContent = response?.data?.content
+      htmlData = rawContent ?? ''
+      htmlDataLoaded = true
       const content = rawContent ? JSON.parse(rawContent) : {}
       const sheetData = content?.sheet
       mdData = sheetData ? parseSheet(sheetData) : ''
@@ -88,9 +93,17 @@ export async function downloadArticle(params: DownloadArticleParams): Promise<Do
   const imgList = getMarkdownImageList(mdData)
   // fix md image url
 
-  // 获取浏览器直接访问的源数据，取出对应的html数据 对 md数据中的图片url修复
-  const rawData = await getDocsMdData(reqParams, false)
-  const htmlData = rawData.response?.data?.content ?? ''
+  // 图片修复、音视频解析、行内代码修正都要这份内容；
+  // 既不需要图片也不需要附件时省掉这次请求（表格类型上面已经拿过了）
+  const needHtmlData =
+    (imgList.length > 0 && !ignoreImg) ||
+    !ignoreAttachments ||
+    typeof ignoreAttachments === 'string'
+  if (!htmlDataLoaded && needHtmlData) {
+    const rawData = await getDocsMdData(reqParams, false)
+    htmlData = rawData.response?.data?.content ?? ''
+    htmlDataLoaded = true
+  }
 
   // TODO: 待定 需不需要区分文档类型呢？
   if (imgList.length && !ignoreImg) {
@@ -147,6 +160,7 @@ export async function downloadArticle(params: DownloadArticleParams): Promise<Do
         articleTitle,
         token,
         key,
+        host,
         ignoreAttachments
       })
       mdData = resData.mdData

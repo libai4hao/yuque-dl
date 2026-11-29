@@ -2,6 +2,7 @@ import * as stream from 'node:stream'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { createWriteStream } from 'node:fs'
+import { rename, unlink } from 'node:fs/promises'
 import axios from 'axios'
 
 import { genCommonOptions } from '../api'
@@ -32,6 +33,8 @@ const DOWNLOAD_TIMEOUT = 5 * 60 * 1000
 
 export async function downloadFile(params: IDownloadFileParams) {
   const {fileUrl, savePath, token, key, fileName} = params
+  /** 先写临时文件，成功后再改名：中途失败不留半截文件，下次也不会误判成已下载 */
+  const tempPath = `${savePath}.part`
   return axios.get(fileUrl, {
     ...genCommonOptions({token, key, host: fileUrl}),
     responseType: 'stream',
@@ -43,13 +46,18 @@ export async function downloadFile(params: IDownloadFileParams) {
     if ((finalUrl && finalUrl.includes('/login')) || contentType.includes('text/html')) {
       throw new Error(`"${fileName}" need token`)
     } else if (response.status === 200) {
-      const writer = createWriteStream(savePath)
+      const writer = createWriteStream(tempPath)
       response.data?.pipe(writer)
       return finished(writer)
+        .then(() => rename(tempPath, savePath))
         .then(() => ({
           fileUrl,
           savePath
         }))
+        .catch(async e => {
+          await unlink(tempPath).catch(() => {})
+          throw e
+        })
     }
     throw new Error(`response status ${response.status}`)
   })

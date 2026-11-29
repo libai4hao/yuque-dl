@@ -125,6 +125,37 @@ describe('api', () => {
     expect(redirectObj?.headers?.cookie).toMatchObject('test_key=test_token;')
   })
 
+  it('beforeRedirect 只给同主域补 cookie', () => {
+    const config = genCommonOptions({ token: 'test_token', key: 'test_key', host: 'https://site-a.example/doc' })
+    const sameSite: any = { hostname: 'sub.site-a.example', headers: {} }
+    config.beforeRedirect!(sameSite, null as any)
+    expect(sameSite.headers.cookie).toBe('test_key=test_token;')
+
+    const otherSite: any = { hostname: 'site-b.example', headers: {} }
+    config.beforeRedirect!(otherSite, null as any)
+    expect(otherSite.headers.cookie).toBeUndefined()
+
+    // 二级后缀（com.cn / co.uk）不能把不同站点当成同一主域
+    const cnConfig = genCommonOptions({ token: 'test_token', key: 'test_key', host: 'https://foo.com.cn/doc' })
+    const otherCn: any = { hostname: 'bar.com.cn', headers: {} }
+    cnConfig.beforeRedirect!(otherCn, null as any)
+    expect(otherCn.headers.cookie).toBeUndefined()
+
+    // 同一注册域的子域之间仍补 cookie
+    const subCn: any = { hostname: 'www.foo.com.cn', headers: {} }
+    cnConfig.beforeRedirect!(subCn, null as any)
+    expect(subCn.headers.cookie).toBe('test_key=test_token;')
+  })
+
+  it('getDocsMdData 跟随自定义 host', async () => {
+    server.use(http.get('https://company.example/api/docs/edu', () => HttpResponse.json({
+      data: { sourcecode: '# hi' }
+    })))
+    const data = await getDocsMdData({ articleUrl: 'edu', bookId: 1, host: 'https://company.example' })
+    expect(data.apiUrl.startsWith('https://company.example/api/docs/edu')).toBe(true)
+    expect(data.response?.data.sourcecode).toBe('# hi')
+  })
+
   describe('getDocInfoFromUrl', () => {
     it('should work', async () => {
       const data = await getDocInfoFromUrl('https://www.yuque.com/yuque/testbook/testdoc', {

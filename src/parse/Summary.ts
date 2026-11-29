@@ -33,7 +33,7 @@ export default class Summary {
         level: 1,
         type: 'link'
       }
-      const tocType = toc.type.toLocaleLowerCase()
+      const tocType = toc.type.toLowerCase()
       if (tocType === ARTICLE_TOC_TYPE.TITLE || toc['child_uuid'] !=='') {
         item.type = 'title'
 

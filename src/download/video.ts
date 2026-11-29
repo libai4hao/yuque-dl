@@ -5,6 +5,7 @@ import ora from 'ora'
 import axios from 'axios'
 
 import { genCommonOptions } from '../api'
+import { DEFAULT_DOMAIN } from '../constant'
 import { getAst, getLinkList, ILinkItem, toMd } from '../parse/ast'
 import { downloadFile, resolveInside } from './common'
 import { safeFileName } from '../parse/fix'
@@ -192,13 +193,12 @@ function perParseVideoInfo(url: string) {
 }
 
 function getVideoApi(params: Video.IGetVideoApiParams) {
-  let apiUrl = 'https://www.yuque.com/api/video'
-  const { videoId, token, key } = params
+  const { videoId, token, key, host = DEFAULT_DOMAIN } = params
   const searchParams = new URLSearchParams()
   searchParams.set('video_id', videoId)
-  apiUrl = `${apiUrl}?${searchParams.toString()}`
+  const apiUrl = `${host}/api/video?${searchParams.toString()}`
   return axios
-    .get<Video.IGetVideoApiResponse>(apiUrl, genCommonOptions({token, key}))
+    .get<Video.IGetVideoApiResponse>(apiUrl, genCommonOptions({ token, key, host }))
     .then(({data, status}) => {
       const res = data.data
       if (status === 200 && res.status === 'success') {
@@ -216,14 +216,15 @@ async function getRealVideoInfo(
   downloadVideoParams: Video.IDownloadVideo,
   attachmentsDirPath: string
 ) {
-  const {key, token} = downloadVideoParams
+  const {key, token, host} = downloadVideoParams
   const parseVideoInfoPromiseList = videoLinkList.map(async link => {
     const videoInfo = perParseVideoInfo(link.node.url)
     if (!videoInfo) return false
     const res = await getVideoApi({
       videoId: videoInfo.videoId,
       key,
-      token
+      token,
+      host
     })
     if (!res) return false
     const fileName = safeFileName(videoInfo.name ?? videoInfo.videoId.split('/').at(-1) ?? videoInfo.videoId, 'video')
@@ -270,13 +271,14 @@ async function getRealHtmlVideoInfo(
   attachmentsDirPath: string,
   type: 'video' | 'audio'
 ) {
-  const {key, token} = downloadVideoParams
+  const {key, token, host} = downloadVideoParams
   const parseVideoInfoPromiseList = videoLinkList.map(async videoItem => {
 
     const res = await getVideoApi({
       videoId: type === 'audio' ? videoItem.audioId : videoItem.videoId,
       key,
-      token
+      token,
+      host
     })
     if (!res) return false
     const fileName = safeFileName(

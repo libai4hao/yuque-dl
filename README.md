@@ -3,7 +3,8 @@
 语雀知识库下载为本地markdown
 
 > 本仓库是 [gxr404/yuque-dl](https://github.com/gxr404/yuque-dl) 的 fork（基于上游 1.0.87），
-> 补了请求超时与重试、进度文件原子写、图片下载降级、失败退出码等修复，改动细节见提交记录。
+> 补了请求超时与重试、进度文件原子写、图片下载降级、失败退出码、文件名净化、
+> 企业域 host 跟随等修复，改动细节见提交记录。
 
 ![header](https://socialify.git.ci/gxr404/yuque-dl/image?description=1&descriptionEditable=%E8%AF%AD%E9%9B%80%E7%9F%A5%E8%AF%86%E5%BA%93%E4%B8%8B%E8%BD%BD&issues=1&logo=https%3A%2F%2Fraw.githubusercontent.com%2Fgxr404%2Fyuque-dl%2Fmain%2Fdocs%2Fassets%2Flogo.png&name=1&pattern=Circuit%20Board&pulls=1&stargazers=1&theme=Light)
 
@@ -223,6 +224,17 @@ export YUQUE_IMAGE_SIGN_KEY='新key'
 ```
 
 注意：降级文档会在 `progress.json` 里记下未本地化的图片张数（`imageFailed`）。修好 key 后加 `--incremental` 重跑，这些文档会自动补图，无需手工删 `progress.json`。
+
+## 本地修复说明
+
+除上面几条外，这个 fork 还调整了几处容易踩坑的行为：
+
+- 附件、音视频文件名统一净化（去目录穿越、非法字符、Windows 保留名），并二次校验落盘路径不越出目标目录。
+- 附件/音视频先写 `.part` 临时文件，成功后才改名；中途失败不会留下半截文件，下次重跑不会把残缺文件当成已下载。
+- 音视频接口与正文接口都跟随知识库自身的 `host`，企业域/自定义域名下载不再打到 yuque.com。
+- 图片 URL 拼进正则前先转义，签名 URL 里的 `?`、`&`、括号不会造成替换失效或整篇报错。
+- 只用 `--ignore-img` + 忽略附件时不再额外请求正文 HTML；表格文档复用已有响应，单篇请求次数从 3 次降到 1–2 次。
+- 用户知识库列表分页加上了上限，接口异常时不会无限翻页。
 
 ## Tips
 

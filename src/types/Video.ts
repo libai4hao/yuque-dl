@@ -7,6 +7,7 @@ export declare namespace Video {
     articleTitle: string
     token?: string
     key?: string
+    host?: string
     ignoreAttachments:  boolean | string
   }
 
@@ -14,6 +15,7 @@ export declare namespace Video {
     videoId: string,
     token?: string,
     key?: string,
+    host?: string,
   }
 
   interface IGetVideoApiResponse {

@@ -41,7 +41,7 @@ export async function downloadArticleList(params: IDownloadArticleListParams) {
     if (typeof item.type !== 'string') continue
     // if (uuidMap.get(item.uuid)) continue
 
-    const itemType = item.type.toLocaleLowerCase()
+    const itemType = item.type.toLowerCase()
     // title目录类型/link外链类型
     if (itemType === ARTICLE_TOC_TYPE.TITLE
       || item['child_uuid'] !== ''
@@ -96,7 +96,7 @@ export async function downloadArticleList(params: IDownloadArticleListParams) {
       rawPathTitleList: [],
       pathIdList: []
     }
-    const itemType = item.type.toLocaleLowerCase()
+    const itemType = item.type.toLowerCase()
     if (uuidMap.get(item['parent_uuid'])) {
       preItem = uuidMap.get(item['parent_uuid'])!
     }
