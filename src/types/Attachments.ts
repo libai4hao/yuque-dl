@@ -7,6 +7,8 @@ export declare namespace Attachments {
     token?: string
     key?: string
     ignoreAttachments?: boolean | string
+    /** 知识库 host（自定义域企业版附件 URL 不在 *.yuque.com 下） */
+    host?: string
   }
 
   interface IAttachmentsItem {

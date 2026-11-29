@@ -29,7 +29,7 @@ export function fixLatex(mdData: string) {
 }
 
 /** 转义正则元字符：图片 URL 普遍带 ?、&、( 等，直接拼进 RegExp 会失配甚至抛错 */
-function escapeRegExp(str: string) {
+export function escapeRegExp(str: string) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 

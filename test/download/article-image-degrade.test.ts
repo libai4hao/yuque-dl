@@ -108,4 +108,37 @@ describe('downloadArticle 图片失败降级', () => {
     expect(readFileSync(saveFilePath, 'utf8')).toBe('OLD CONTENT WITH LOCAL IMG')
     expect(progressItem.imageFailed).toBe(1)
   })
+
+  // 图片失败分支里 stopProgress 不能重复执行，否则进度条会多 start 一次
+  it('图片失败且跳过附件时 continue 只恢复一次', async () => {
+    const saveFilePath = path.join(testTools.cwd, 'skip-attachments.md')
+    const continueSpy = vi.fn()
+    const res = await downloadArticle({
+      articleInfo: {
+        savePath: testTools.cwd,
+        saveFilePath,
+        host: 'https://www.yuque.com',
+        uuid: 'img-failed-uuid-3',
+        articleTitle: '标题',
+        articleUrl: 'https://www.yuque.com/yuque/base1/three',
+        itemUrl: 'three',
+        bookId: 1111,
+        imageServiceDomains: []
+      } as any,
+      progressBar: {
+        pause: vi.fn(),
+        continue: continueSpy
+      } as any,
+      options: {
+        token: 'token',
+        key: 'key',
+        hideFooter: true,
+        ignoreAttachments: true
+      } as any,
+      progressItem: { toc: { uuid: 'img-failed-uuid-3' } } as any
+    })
+
+    expect(res.imageFailedCount).toBe(1)
+    expect(continueSpy).toHaveBeenCalledTimes(1)
+  })
 })

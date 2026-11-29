@@ -51,7 +51,9 @@ export async function main(url: string, options: ICliOptions) {
 
   // 为了检查是否有增量数据
   // 即使已下载的与progress的数量一致也需继续进行
-  if (!options.incremental && progressBar.curr == total) {
+  // 数量相等但 uuid 已对不上（删了一篇又加了一篇）时不能当作已完成
+  const downloadedUuids = new Set(progressBar.progressInfo.map(item => item.toc.uuid))
+  if (!options.incremental && progressBar.curr == total && tocList.every(item => downloadedUuids.has(item.uuid))) {
     if (progressBar.bar) progressBar.bar.stop()
     logger.info(`√ 已完成: ${bookPath}`)
     return 0

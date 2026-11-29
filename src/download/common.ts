@@ -12,7 +12,9 @@ interface IDownloadFileParams {
   savePath: string,
   token?: string
   key?: string,
-  fileName: string
+  fileName: string,
+  /** 流式 body 的空闲超时（毫秒）：axios timeout 只覆盖到响应头，body 停滞靠这个兜底 */
+  idleTimeout?: number
 }
 
 /**
@@ -27,7 +29,7 @@ export function resolveInside(dir: string, fileName: string) {
   return targetPath
 }
 
-const finished = promisify(stream.finished)
+const pipeline = promisify(stream.pipeline)
 /** 附件/音视频流式下载的超时，比普通接口宽松 */
 const DOWNLOAD_TIMEOUT = 5 * 60 * 1000
 
@@ -44,17 +46,35 @@ export async function downloadFile(params: IDownloadFileParams) {
     const finalUrl = response.request?.res?.responseUrl as string | undefined
     const contentType = String(response.headers?.['content-type'] ?? '')
     if ((finalUrl && finalUrl.includes('/login')) || contentType.includes('text/html')) {
+      // 200 的登录页也是可读流，不销毁会挂住 socket
+      response.data?.destroy()
       throw new Error(`"${fileName}" need token`)
     } else if (response.status === 200) {
+      const idleTimeout = params.idleTimeout ?? 60 * 1000
       const writer = createWriteStream(tempPath)
-      response.data?.pipe(writer)
-      return finished(writer)
-        .then(() => rename(tempPath, savePath))
+      // body 停滞（如代理挂起）时 finished 永不 resolve，按空闲时间销毁流兜底
+      let idleTimer: NodeJS.Timeout
+      const resetIdle = () => {
+        clearTimeout(idleTimer)
+        idleTimer = setTimeout(() => {
+          response.data?.destroy(new Error(`"${fileName}" 下载超时: ${idleTimeout}ms 内无数据`))
+        }, idleTimeout)
+      }
+      resetIdle()
+      response.data?.on('data', resetIdle)
+      // pipeline 会在源流出错（含 idle 超时 destroy）时自动销毁两端并把错误抛出，
+      // pipe+finished 做不到：pipe 不转发 error，destroy 也不触发 dest end
+      return pipeline(response.data, writer)
+        .then(() => {
+          clearTimeout(idleTimer)
+          return rename(tempPath, savePath)
+        })
         .then(() => ({
           fileUrl,
           savePath
         }))
         .catch(async e => {
+          clearTimeout(idleTimer)
           await unlink(tempPath).catch(() => {})
           throw e
         })

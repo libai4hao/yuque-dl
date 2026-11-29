@@ -84,8 +84,8 @@ export class ProgressBar {
   }
 
   async updateProgress(progressItem: IProgressItem, isSuccess: boolean) {
-    if (this.curr === this.total) return
-    this.curr = this.curr + 1
+    // 数量与 progress.json 一致但 uuid 不一致（删一篇加一篇）时也会走到这里，不能早退，否则新文档进度不落盘
+    this.curr = Math.min(this.curr + 1, this.total)
     // 成功才写入 progress.json 以便重新执行时重新下载
     if (isSuccess) {
       const uuid = progressItem.toc.uuid

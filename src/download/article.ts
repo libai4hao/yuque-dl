@@ -136,7 +136,8 @@ export async function downloadArticle(params: DownloadArticleParams): Promise<Do
         articleTitle,
         token,
         key,
-        ignoreAttachments
+        ignoreAttachments,
+        host
       })
       mdData = resData.mdData
     } catch (e) {
@@ -225,7 +226,6 @@ export async function downloadArticle(params: DownloadArticleParams): Promise<Do
       if (!fileExists) {
         await writeFile(saveFilePath, handleMdData(mdData, handleMdDataOptions))
       }
-      stopProgress()
       // 图片失败降级为告警：正文按远程链接保存、进度照写，不因一张图让整篇失败
       logger.warn(`图片未本地化 ${imageFailedCount} 张，已保留远程链接: 《${articleTitle}》 ${errMessage}`)
     }
@@ -275,21 +275,6 @@ function handleMdData (
 ): string {
   const {articleTitle, articleUrl, toc, convertMarkdownVideoLinks, hideFooter} = options
   let mdData = rawMdData
-
-  /**
-   * https://github.com/gxr404/yuque-dl/issues/46 ps: 还是不修改用户的源数据！ <br />
-    // Close: https://github.com/gxr404/yuque-dl/issues/35
-    // '| <br />- [x] xxx\n\n\nx|' ==> '| - [x] xxxx|'
-    mdData = mdData.replace(/\|\s?<br \/>- \[(x|\s)\]([\s\S\n]*?)\|/gm, (text, $1, $2) => {
-      return `| <br />- [${$1}]${$2}|`.replace(/\n/gm, '').replace(/<br(\s?)\/>/gm, '')
-    })
-    // '| <br />xxx<br /> xxx <br/> |' ==> '| xxx xxx  |'
-    // '| <br /> | <br/> | <br/> | <br/> |' ==> '|  |  |  |  |'
-    mdData = mdData.replace(/(\|?)(.*?)\|/gm,(text, $1, $2) => {
-      return `${$1}${$2.replace(/<br(\s?)\/>/gm, '')}|`
-    })
-    mdData = mdData.replace(/<br(\s?)\/>/gm, '\n')
-   */
 
   mdData = mdData.replace(/<a\b[^>]*?>(\s*?)<\/a>/gm, '')
   const  header = articleTitle ? `# ${articleTitle}\n\n` : ''

@@ -6,15 +6,6 @@ import type { Root, Parents, Nodes, Link, InlineCode } from 'mdast'
 export function getAst(mdData: string) {
   return fromMarkdown(mdData)
 }
-// TOOD: 多次Ast解析 优化??
-// const cacheAstMap = new Map<string, Root>([])
-// export function getAst(mdData: string, useCache = true) {
-//   if (!useCache) return fromMarkdown(mdData)
-//   if (cacheAstMap.get(mdData)) return cacheAstMap.get(mdData) as Root
-//   const ast = fromMarkdown(mdData)
-//   cacheAstMap.set(mdData, ast)
-//   return ast
-// }
 
 export function toMd(astTree: Root) {
   return toMarkdown(astTree)
@@ -57,10 +48,6 @@ export function getInLineCodeList(curNode: Root) {
   return list
 }
 
-// const hasChildrenType = ['blockquote', 'code'] as const
-// type THasChildrenType = typeof hasChildrenType[number]
-// // type THasChildrenContent = Pick<RootContentMap, THasChildrenType>
-// type THasChildrenContent = RootContentMap[THasChildrenType];
 function eachNode(node: Nodes, callback: (node: Nodes, keyChain: string[]) => void, keyChain: string[] = []) {
   callback(node, keyChain)
   if (Array.isArray((node as Parents).children)) {

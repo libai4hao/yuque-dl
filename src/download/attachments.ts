@@ -4,11 +4,18 @@ import path from 'node:path'
 import ora from 'ora'
 
 import { downloadFile, resolveInside } from './common'
-import { safeFileName } from '../parse/fix'
+import { safeFileName, escapeRegExp } from '../parse/fix'
 import type { Attachments } from '../types/Attachments'
 
 const mdUrlReg = /\[(.*?)\]\((.*?)\)/g
 const AttachmentsReg = /\[(.*?)\]\((.*?\.yuque\.com\/attachments.*?)\)/
+
+/** 自定义域企业版的附件 URL 不在 *.yuque.com 下，按知识库 host 动态扩展匹配 */
+function getAttachmentsReg(host?: string) {
+  if (!host) return AttachmentsReg
+  const hostPart = escapeRegExp(host.replace(/^https?:\/\//, '').replace(/\/$/, ''))
+  return new RegExp(`\\[(.*?)\\]\\((.*?(?:\\.yuque\\.com|${hostPart})\\/attachments.*?)\\)`)
+}
 
 export async function downloadAttachments(params: Attachments.IDownloadAttachments) {
   const {
@@ -18,10 +25,12 @@ export async function downloadAttachments(params: Attachments.IDownloadAttachmen
     articleTitle,
     token,
     key,
-    ignoreAttachments
+    ignoreAttachments,
+    host
   } = params
 
-  const attachmentsList = (mdData.match(mdUrlReg) || []).filter(item => AttachmentsReg.test(item))
+  const attachmentsReg = getAttachmentsReg(host)
+  const attachmentsList = (mdData.match(mdUrlReg) || []).filter(item => attachmentsReg.test(item))
   // 无附件
   if (attachmentsList.length === 0) {
     return {
@@ -31,7 +40,7 @@ export async function downloadAttachments(params: Attachments.IDownloadAttachmen
 
   const attachmentsDirPath = path.resolve(savePath, attachmentsDir)
   let attachmentsDataList = attachmentsList
-    .map(item => parseAttachments(item, attachmentsDirPath))
+    .map(item => parseAttachments(item, attachmentsDirPath, attachmentsReg))
     .filter(item => item !== false) as Attachments.IAttachmentsItem[]
 
   // 指定忽略附件后缀名
@@ -100,8 +109,8 @@ export async function downloadAttachments(params: Attachments.IDownloadAttachmen
   }
 }
 
-function parseAttachments(mdData: string, attachmentsDirPath: string): Attachments.IAttachmentsItem | false {
-  const [, rawFileName, url] = AttachmentsReg.exec(mdData) || []
+function parseAttachments(mdData: string, attachmentsDirPath: string, attachmentsReg: RegExp): Attachments.IAttachmentsItem | false {
+  const [, rawFileName, url] = attachmentsReg.exec(mdData) || []
   if (!url) return false
   // 链接文本来自文档正文，必须净化后再拼路径（去掉 ../、非法字符、Windows 保留名）
   const fileName = safeFileName(rawFileName || url.split('/').at(-1) || '', 'attachment')

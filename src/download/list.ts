@@ -39,7 +39,6 @@ export async function downloadArticleList(params: IDownloadArticleListParams) {
   for (let i = 0; i < total; i++) {
     const item = tocList[i]
     if (typeof item.type !== 'string') continue
-    // if (uuidMap.get(item.uuid)) continue
 
     const itemType = item.type.toLowerCase()
     // title目录类型/link外链类型
