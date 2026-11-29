@@ -7,6 +7,9 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      # 快照里带本地时间的日期字段，固定时区避免 CI(UTC) 与本地(+08:00) 不一致
+      TZ: Asia/Shanghai
     steps:
       - uses: actions/checkout@v4
 
