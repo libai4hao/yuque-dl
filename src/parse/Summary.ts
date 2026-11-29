@@ -24,7 +24,7 @@ export default class Summary {
       const dirNameReg = /[\\/:*?"<>|\n\r]/g
       const tocText = toc.title
         .replace(dirNameReg, '_')
-        .replace(/\s/, '')
+        .replace(/\s/g, '')
         .replace(/\(/g, '（')
         .replace(/\)/g, '）')
       const item: SummaryItem = {
@@ -49,17 +49,6 @@ export default class Summary {
         if (tocType === ARTICLE_TOC_TYPE.DOC) {
           item.link = progressItem.path
         }
-        // 如果是标题同时也是文档，标题文案下生成新链接
-        // if (tocType === ARTICLE_TOC_TYPE.DOC) {
-        //   if (!Array.isArray(item.children)) item.children = []
-        //   item.children.unshift({
-        //     text: tocText,
-        //     id: toc.uuid,
-        //     level: item.level,
-        //     type: 'link',
-        //     link: progressItem.path
-        //   })
-        // }
       } else {
         item.type = 'link'
         // 外链类型直接 链接到url

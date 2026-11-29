@@ -146,11 +146,11 @@ export async function downloadUserBooks(options: ICliOptions) {
   for (let i = 0; i < books.length; i++) {
     const book = books[i]
     const userLogin = book.user?.login
-    const bookUrl = `${host}/${userLogin}/${book.slug}`
     if (!userLogin) {
-      failedBooks.push({ url: bookUrl, error: '无法获取用户登录名' })
+      failedBooks.push({ url: `${host}/${book.slug}`, error: '无法获取用户登录名' })
       continue
     }
+    const bookUrl = `${host}/${userLogin}/${book.slug}`
     // 仅下载知识库类型
     if (book.type !== 'Book') continue
     bookList.push(bookUrl)

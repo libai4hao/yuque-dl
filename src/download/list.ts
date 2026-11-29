@@ -160,7 +160,7 @@ export async function downloadArticleList(params: IDownloadArticleListParams) {
       errArticleInfo.push({
         articleUrl,
         errItem: progressItem,
-        errMsg: e.message,
+        errMsg: e.message || 'unknown error',
         err: e
       })
 
