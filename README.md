@@ -5,6 +5,9 @@
 > 本仓库是 [gxr404/yuque-dl](https://github.com/gxr404/yuque-dl) 的 fork（基于上游 1.0.87），
 > 补了请求超时与重试、进度文件原子写、图片下载降级、失败退出码、文件名净化、
 > 企业域 host 跟随等修复，改动细节见提交记录。
+>
+> 上游仓库没有声明开源许可证，本 fork 沿用该状态、未单独附加许可条款；
+> 二次分发或商用前请自行确认与上游的授权情况。
 
 ![header](https://socialify.git.ci/gxr404/yuque-dl/image?description=1&descriptionEditable=%E8%AF%AD%E9%9B%80%E7%9F%A5%E8%AF%86%E5%BA%93%E4%B8%8B%E8%BD%BD&issues=1&logo=https%3A%2F%2Fraw.githubusercontent.com%2Fgxr404%2Fyuque-dl%2Fmain%2Fdocs%2Fassets%2Flogo.png&name=1&pattern=Circuit%20Board&pulls=1&stargazers=1&theme=Light)
 
